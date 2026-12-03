@@ -110,7 +110,23 @@ public class Invidious {
                 + "&fields=type,title,videoId,author,lengthSeconds&q="
                 + URLEncoder.encode(q, "UTF-8");
         String[] r = call(path, true, 6, null);
-        JSONArray arr = new JSONArray(r[1]);
+        return parse(r[1]);
+    }
+
+    /** Home page: trending videos (falls back to "popular"). */
+    public static List<Video> home() throws Exception {
+        String f = "fields=type,title,videoId,author,lengthSeconds";
+        String[] r;
+        try {
+            r = call("/api/v1/trending?" + f, true, 6, null);
+        } catch (Exception e) {
+            r = call("/api/v1/popular?" + f, true, 6, null);
+        }
+        return parse(r[1]);
+    }
+
+    private static List<Video> parse(String json) throws Exception {
+        JSONArray arr = new JSONArray(json);
         List<Video> out = new ArrayList<Video>();
         for (int i = 0; i < arr.length(); i++) {
             JSONObject o = arr.getJSONObject(i);
