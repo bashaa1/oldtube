@@ -279,14 +279,14 @@ public class MainActivity extends Activity {
         return m + ":" + (x < 10 ? "0" : "") + x;
     }
 
-    private void loadThumb(final String id, final ImageView iv) {
+    private void loadThumb(final String id, String thumbUrl, final ImageView iv) {
         Bitmap cached = thumbs.get(id);
         if (cached != null) {
             iv.setImageBitmap(cached);
             return;
         }
         iv.setImageDrawable(null);
-        final String url = Invidious.thumbUrl(id);
+        final String url = thumbUrl != null ? thumbUrl : Invidious.thumbUrl(id);
         if (url == null) return;
         try {
             thumbPool.execute(new Runnable() {
@@ -393,7 +393,7 @@ public class MainActivity extends Activity {
             dur.setText(fmt(v.seconds));
             dur.setVisibility(v.seconds > 0 ? View.VISIBLE : View.GONE);
             iv.setTag(v.id);
-            loadThumb(v.id, iv);
+            loadThumb(v.id, v.thumb, iv);
             return card;
         }
     }

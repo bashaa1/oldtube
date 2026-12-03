@@ -16,6 +16,69 @@ public class Invidious {
         public String title;
         public String author;
         public int seconds;
+        /** Full thumbnail URL if the server gave one (Piped), else null. */
+        public String thumb;
+    }
+
+    /** Server that answered last, from either backend (used for failover). */
+    private static volatile String lastUsed;
+
+    /** The user's own server (cleaned), or null. */
+    public static String manualServer() {
+        return clean(manual);
+    }
+
+    private static String both(Exception piped, Exception inv) {
+        return "Piped: " + piped.getMessage() + " | Invidious: " + inv.getMessage();
+    }
+
+    /** Home page: Piped first, then Invidious. */
+    public static List<Video> home() throws Exception {
+        try {
+            List<Video> r = Piped.home();
+            lastUsed = Piped.current;
+            return r;
+        } catch (Exception pe) {
+            try {
+                List<Video> r = invHome();
+                lastUsed = current;
+                return r;
+            } catch (Exception ie) {
+                throw new IOException(both(pe, ie));
+            }
+        }
+    }
+
+    public static List<Video> search(String q, int page) throws Exception {
+        try {
+            List<Video> r = Piped.search(q, page);
+            lastUsed = Piped.current;
+            return r;
+        } catch (Exception pe) {
+            try {
+                List<Video> r = invSearch(q, page);
+                lastUsed = current;
+                return r;
+            } catch (Exception ie) {
+                throw new IOException(both(pe, ie));
+            }
+        }
+    }
+
+    public static String resolve(String id, String avoid) throws Exception {
+        try {
+            String u = Piped.resolve(id, avoid);
+            lastUsed = Piped.current;
+            return u;
+        } catch (Exception pe) {
+            try {
+                String u = invResolve(id, avoid);
+                lastUsed = current;
+                return u;
+            } catch (Exception ie) {
+                throw new IOException(both(pe, ie));
+            }
+        }
     }
 
     private static final List<String> instances = new ArrayList<String>();
@@ -97,7 +160,7 @@ public class Invidious {
 
     /** Server that answered last (used for thumbnails and for failover). */
     public static String currentServer() {
-        return current;
+        return lastUsed;
     }
 
     public static String thumbUrl(String id) {
@@ -105,7 +168,7 @@ public class Invidious {
         return c == null ? null : c + "/vi/" + id + "/mqdefault.jpg";
     }
 
-    public static List<Video> search(String q, int page) throws Exception {
+    private static List<Video> invSearch(String q, int page) throws Exception {
         String path = "/api/v1/search?type=video&page=" + page
                 + "&fields=type,title,videoId,author,lengthSeconds&q="
                 + URLEncoder.encode(q, "UTF-8");
@@ -114,7 +177,7 @@ public class Invidious {
     }
 
     /** Home page: trending videos (falls back to "popular"). */
-    public static List<Video> home() throws Exception {
+    private static List<Video> invHome() throws Exception {
         String f = "fields=type,title,videoId,author,lengthSeconds";
         String[] r;
         try {
@@ -144,7 +207,7 @@ public class Invidious {
     }
 
     /** Returns a direct MP4 (usually 360p, itag 18) URL for the video. */
-    public static String resolve(String id, String avoidServer) throws Exception {
+    private static String invResolve(String id, String avoidServer) throws Exception {
         String path = "/api/v1/videos/" + URLEncoder.encode(id, "UTF-8")
                 + "?local=true&fields=formatStreams";
         String[] r = call(path, false, 6, avoidServer);
